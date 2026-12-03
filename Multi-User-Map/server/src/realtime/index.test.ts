@@ -71,13 +71,20 @@ beforeAll(async () => {
     const user = await prisma.user.create({
       data: {
         name: `RT ${index}`,
+        username: `rt_${stamp}_${index}`,
         email,
         color: index === 0 ? "#111111" : "#222222",
         passwordHash: "not-a-real-hash",
+        shareLocation: true,
       },
     });
     testUsers.push({ id: user.id, email, token: signAccessToken(user.id) });
   }
+
+  const [a, b] = testUsers;
+  await prisma.friendship.create({
+    data: { userAId: a.id, userBId: b.id },
+  });
 });
 
 afterAll(async () => {
@@ -93,7 +100,7 @@ afterAll(async () => {
 });
 
 describe("realtime presence (integration)", () => {
-  it("broadcasts locations and removes a user on disconnect", async () => {
+  it("broadcasts friend locations and removes a user on disconnect", async () => {
     const [first, second] = testUsers;
     const firstSocket = await connect(first.token);
     const secondSocket = await connect(second.token);
@@ -111,17 +118,58 @@ describe("realtime presence (integration)", () => {
 
     const users = await waitForPresence(
       firstSocket,
-      (current) =>
-        current.some((user) => user.id === first.id) &&
-        current.some((user) => user.id === second.id),
+      (current) => current.some((user) => user.id === second.id),
     );
-    expect(users).toHaveLength(2);
+    expect(users.some((user) => user.id === second.id)).toBe(true);
 
     firstSocket.disconnect();
 
     const remaining = await waitForPresence(secondSocket, (current) =>
       current.every((user) => user.id !== first.id),
     );
-    expect(remaining.some((user) => user.id === second.id)).toBe(true);
+    expect(remaining.some((user) => user.id === first.id)).toBe(false);
+    expect(remaining).toHaveLength(0);
+  });
+
+  it("does not share location with non-friends", async () => {
+    const outsiderEmail = `rt_out_${Date.now()}@example.com`;
+    const outsider = await prisma.user.create({
+      data: {
+        name: "Outsider",
+        username: `rt_out_${Date.now()}`,
+        email: outsiderEmail,
+        color: "#333333",
+        passwordHash: "not-a-real-hash",
+        shareLocation: true,
+      },
+    });
+
+    const [first] = testUsers;
+    const outsiderSocket = await connect(signAccessToken(outsider.id));
+    const firstSocket = await connect(first.token);
+
+    firstSocket.emit("location:update", {
+      longitude: 50,
+      latitude: 60,
+      status: "idle",
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const outsiderUsers = await new Promise<PresenceUser[]>((resolve) => {
+      const handler = (payload: { users: PresenceUser[] }): void => {
+        outsiderSocket.off("presence:update", handler);
+        resolve(payload.users);
+      };
+      outsiderSocket.on("presence:update", handler);
+      setTimeout(() => {
+        outsiderSocket.off("presence:update", handler);
+        resolve([]);
+      }, 1000);
+    });
+    expect(outsiderUsers.some((user) => user.id === first.id)).toBe(false);
+
+    outsiderSocket.disconnect();
+    firstSocket.disconnect();
+    await prisma.user.deleteMany({ where: { id: outsider.id } });
   });
 });

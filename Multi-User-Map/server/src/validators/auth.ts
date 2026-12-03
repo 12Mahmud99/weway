@@ -1,11 +1,23 @@
 import { z } from "zod";
 
+const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Username must be at least 3 characters")
+  .max(30, "Username must be at most 30 characters")
+  .regex(
+    /^[a-z0-9_]+$/,
+    "Username may only contain letters, numbers, and underscores",
+  );
+
 export const signupSchema = z.object({
   name: z
     .string()
     .trim()
     .min(2, "Name must be at least 2 characters")
     .max(80, "Name must be at most 80 characters"),
+  username: usernameSchema,
   email: z
     .string()
     .trim()
@@ -18,11 +30,11 @@ export const signupSchema = z.object({
 });
 
 export const signinSchema = z.object({
-  email: z
+  identifier: z
     .string()
     .trim()
-    .toLowerCase()
-    .email("Invalid email address"),
+    .min(1, "Email or username is required")
+    .max(128),
   password: z.string().min(1, "Password is required").max(128),
 });
 

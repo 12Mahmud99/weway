@@ -8,19 +8,22 @@ import {
 } from "./auth.js";
 
 describe("signupSchema", () => {
-  it("normalizes and trims the email", () => {
+  it("normalizes and trims the email and username", () => {
     const result = signupSchema.parse({
       name: "Ada",
+      username: "  Ada_92 ",
       email: "  ADA@Example.COM ",
       password: "password123",
     });
     expect(result.email).toBe("ada@example.com");
+    expect(result.username).toBe("ada_92");
   });
 
   it("rejects a short password", () => {
     expect(() =>
       signupSchema.parse({
         name: "Ada",
+        username: "ada",
         email: "ada@example.com",
         password: "short",
       }),
@@ -31,6 +34,18 @@ describe("signupSchema", () => {
     expect(() =>
       signupSchema.parse({
         name: "A",
+        username: "ada",
+        email: "ada@example.com",
+        password: "password123",
+      }),
+    ).toThrow();
+  });
+
+  it("rejects an invalid username", () => {
+    expect(() =>
+      signupSchema.parse({
+        name: "Ada",
+        username: "bad name!",
         email: "ada@example.com",
         password: "password123",
       }),
@@ -41,8 +56,13 @@ describe("signupSchema", () => {
 describe("signinSchema", () => {
   it("requires a password", () => {
     expect(() =>
-      signinSchema.parse({ email: "ada@example.com", password: "" }),
+      signinSchema.parse({ identifier: "ada@example.com", password: "" }),
     ).toThrow();
+  });
+
+  it("accepts a username identifier", () => {
+    const result = signinSchema.parse({ identifier: "ada_92", password: "x" });
+    expect(result.identifier).toBe("ada_92");
   });
 });
 

@@ -4,6 +4,12 @@ import { z } from "zod";
 import { clientOrigins, env } from "../env.js";
 import { verifyAccessToken } from "../lib/jwt.js";
 import { prisma } from "../lib/prisma.js";
+import {
+  presence,
+  setBroadcastHook,
+  type PresenceEntry,
+  type PresenceStatus,
+} from "./presenceStore.js";
 
 const locationSchema = z.object({
   longitude: z.number().finite().min(-180).max(180),
@@ -12,24 +18,10 @@ const locationSchema = z.object({
   heading: z.number().finite().min(0).max(360).default(0),
 });
 
-type PresenceStatus = z.infer<typeof locationSchema>["status"];
-
-interface PresenceEntry {
-  id: string;
-  name: string;
-  color: string;
-  icon: string;
-  longitude: number;
-  latitude: number;
-  status: PresenceStatus;
-  heading: number;
-  updatedAt: number;
-  hasLocation: boolean;
-}
-
 interface PublicPresence {
   id: string;
   name: string;
+  username: string;
   color: string;
   icon: string;
   longitude: number;
@@ -41,6 +33,7 @@ interface PublicPresence {
 
 const STALE_TIMEOUT_MS = 20_000;
 const SWEEP_INTERVAL_MS = 5_000;
+const FRIEND_CACHE_TTL_MS = 15_000;
 
 export function initRealtime(httpServer: HttpServer): SocketServer {
   const io = new SocketServer(httpServer, {
@@ -50,15 +43,41 @@ export function initRealtime(httpServer: HttpServer): SocketServer {
     },
   });
 
-  const presence = new Map<string, PresenceEntry>();
+  const friendCache = new Map<string, Set<string>>();
+  const friendCacheTime = new Map<string, number>();
 
-  const broadcast = (): void => {
+  async function loadFriendIds(userId: string): Promise<Set<string>> {
+    const friendships = await prisma.friendship.findMany({
+      where: { OR: [{ userAId: userId }, { userBId: userId }] },
+      select: { userAId: true, userBId: true },
+    });
+    const ids = new Set<string>();
+    for (const f of friendships) {
+      ids.add(f.userAId === userId ? f.userBId : f.userAId);
+    }
+    friendCache.set(userId, ids);
+    friendCacheTime.set(userId, Date.now());
+    return ids;
+  }
+
+  async function getFriendIds(userId: string): Promise<Set<string>> {
+    const cached = friendCache.get(userId);
+    const ts = friendCacheTime.get(userId) ?? 0;
+    if (cached && Date.now() - ts < FRIEND_CACHE_TTL_MS) {
+      return cached;
+    }
+    return loadFriendIds(userId);
+  }
+
+  const buildVisible = (friendSet: Set<string>): PublicPresence[] => {
     const users: PublicPresence[] = [];
     for (const entry of presence.values()) {
-      if (!entry.hasLocation) continue;
+      if (!entry.hasLocation || !entry.shareLocation) continue;
+      if (!friendSet.has(entry.id)) continue;
       users.push({
         id: entry.id,
         name: entry.name,
+        username: entry.username,
         color: entry.color,
         icon: entry.icon,
         longitude: entry.longitude,
@@ -68,8 +87,24 @@ export function initRealtime(httpServer: HttpServer): SocketServer {
         updatedAt: entry.updatedAt,
       });
     }
-    io.emit("presence:update", { users });
+    return users;
   };
+
+  const broadcast = async (): Promise<void> => {
+    const sockets = Array.from(io.sockets.sockets.values());
+    await Promise.all(
+      sockets.map(async (socket) => {
+        const viewer = socket.data.user as { id: string } | undefined;
+        if (!viewer) return;
+        const friendSet = await getFriendIds(viewer.id);
+        socket.emit("presence:update", { users: buildVisible(friendSet) });
+      }),
+    );
+  };
+
+  setBroadcastHook(() => {
+    void broadcast();
+  });
 
   io.use(async (socket, next) => {
     try {
@@ -81,7 +116,14 @@ export function initRealtime(httpServer: HttpServer): SocketServer {
       const { sub } = verifyAccessToken(token);
       const user = await prisma.user.findUnique({
         where: { id: sub },
-        select: { id: true, name: true, color: true, icon: true },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          color: true,
+          icon: true,
+          shareLocation: true,
+        },
       });
       if (!user) {
         next(new Error("User not found"));
@@ -98,8 +140,10 @@ export function initRealtime(httpServer: HttpServer): SocketServer {
     const user = socket.data.user as {
       id: string;
       name: string;
+      username: string;
       color: string;
       icon: string;
+      shareLocation: boolean;
     };
 
     if (presence.size >= env.MAX_USERS && !presence.has(user.id)) {
@@ -111,9 +155,10 @@ export function initRealtime(httpServer: HttpServer): SocketServer {
     }
 
     const existing = presence.get(user.id);
-    presence.set(user.id, {
+    const entry: PresenceEntry = {
       id: user.id,
       name: user.name,
+      username: user.username,
       color: user.color,
       icon: user.icon,
       longitude: existing?.longitude ?? 0,
@@ -122,24 +167,27 @@ export function initRealtime(httpServer: HttpServer): SocketServer {
       heading: existing?.heading ?? 0,
       updatedAt: Date.now(),
       hasLocation: existing?.hasLocation ?? false,
-    });
+      shareLocation: user.shareLocation,
+    };
+    presence.set(user.id, entry);
+    void loadFriendIds(user.id).then(() => broadcast());
 
     socket.on("location:update", (payload: unknown) => {
       const parsed = locationSchema.safeParse(payload);
-      const entry = presence.get(user.id);
-      if (!parsed.success || !entry) return;
-      entry.longitude = parsed.data.longitude;
-      entry.latitude = parsed.data.latitude;
-      entry.status = parsed.data.status;
-      entry.heading = parsed.data.heading;
-      entry.updatedAt = Date.now();
-      entry.hasLocation = true;
-      broadcast();
+      const current = presence.get(user.id);
+      if (!parsed.success || !current) return;
+      current.longitude = parsed.data.longitude;
+      current.latitude = parsed.data.latitude;
+      current.status = parsed.data.status;
+      current.heading = parsed.data.heading;
+      current.updatedAt = Date.now();
+      current.hasLocation = true;
+      void broadcast();
     });
 
     socket.on("disconnect", () => {
       presence.delete(user.id);
-      broadcast();
+      void broadcast();
     });
   });
 
@@ -152,10 +200,21 @@ export function initRealtime(httpServer: HttpServer): SocketServer {
         changed = true;
       }
     }
-    if (changed) broadcast();
+    if (changed) void broadcast();
   }, SWEEP_INTERVAL_MS);
 
-  io.on("close", () => clearInterval(sweeper));
+  const friendRefresher = setInterval(() => {
+    for (const id of friendCache.keys()) {
+      friendCacheTime.set(id, 0);
+    }
+  }, FRIEND_CACHE_TTL_MS);
+
+  io.on("close", () => {
+    clearInterval(sweeper);
+    clearInterval(friendRefresher);
+    setBroadcastHook(null);
+    presence.clear();
+  });
 
   return io;
 }

@@ -30,6 +30,21 @@ function readRefreshCookie(req: Request): string | undefined {
   return cookies?.[REFRESH_COOKIE];
 }
 
+function isMobileClient(req: Request): boolean {
+  return req.header("X-Client-Platform") === "mobile";
+}
+
+function readRefreshToken(req: Request): string | undefined {
+  if (isMobileClient(req)) {
+    const body = req.body as { refreshToken?: unknown } | undefined;
+    if (body && typeof body.refreshToken === "string") {
+      return body.refreshToken;
+    }
+    return undefined;
+  }
+  return readRefreshCookie(req);
+}
+
 export async function signup(req: Request, res: Response): Promise<void> {
   const input = signupSchema.parse(req.body);
   await authService.signup(input);
@@ -42,26 +57,36 @@ export async function signup(req: Request, res: Response): Promise<void> {
 export async function signin(req: Request, res: Response): Promise<void> {
   const input = signinSchema.parse(req.body);
   const { accessToken, refreshToken, user } = await authService.signin(input);
+  if (isMobileClient(req)) {
+    res.status(200).json({ accessToken, refreshToken, user });
+    return;
+  }
   setRefreshCookie(res, refreshToken);
   res.status(200).json({ accessToken, user });
 }
 
 export async function refresh(req: Request, res: Response): Promise<void> {
-  const token = readRefreshCookie(req);
+  const token = readRefreshToken(req);
   if (!token) {
     throw new ApiError(401, "Missing refresh token");
   }
   const { accessToken, refreshToken } = await authService.refresh(token);
+  if (isMobileClient(req)) {
+    res.status(200).json({ accessToken, refreshToken });
+    return;
+  }
   setRefreshCookie(res, refreshToken);
   res.status(200).json({ accessToken });
 }
 
 export async function signout(req: Request, res: Response): Promise<void> {
-  const token = readRefreshCookie(req);
+  const token = readRefreshToken(req);
   if (token) {
     await authService.signout(token);
   }
-  res.clearCookie(REFRESH_COOKIE, { path: "/api/auth" });
+  if (!isMobileClient(req)) {
+    res.clearCookie(REFRESH_COOKIE, { path: "/api/auth" });
+  }
   res.status(204).send();
 }
 

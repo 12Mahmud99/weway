@@ -1,0 +1,19 @@
+import { useState } from 'react';
+import Map from 'react-map-gl'
+
+export default function App(){
+  const [viewState, setViewState] = useState({
+    latitude: -10.000,
+    longitude: 70.497,
+    zoom: 10
+  });
+
+  return(
+    <Map
+      mapboxAccessToken={process.env.REACT_APP_TOKEN}
+      initialViewState={viewState}
+      style={{width: 600, height: 400}}
+      mapStyle="mapbox://styles/mapbox/streets-v9"
+    />
+  );
+}

@@ -16,5 +16,15 @@ services:
       timeout: 5s
       retries: 10
 
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: weway-livekit
+    command: ["--dev"]
+    ports:
+      - "7880:7880"
+      - "7881:7881/udp"
+      - "3478:3478/udp"
+      - "50000-50100:50000-50100/udp"
+
 volumes:
   pgdata:

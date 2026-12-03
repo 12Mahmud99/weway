@@ -16,9 +16,11 @@ import type {
 export interface PublicUser {
   id: string;
   name: string;
+  username: string;
   email: string;
   color: string;
   icon: string;
+  shareLocation: boolean;
   emailVerified: Date | null;
   createdAt: Date;
 }
@@ -46,9 +48,11 @@ function toPublicUser(user: User): PublicUser {
   return {
     id: user.id,
     name: user.name,
+    username: user.username,
     email: user.email,
     color: user.color,
     icon: user.icon,
+    shareLocation: user.shareLocation,
     emailVerified: user.emailVerified,
     createdAt: user.createdAt,
   };
@@ -83,33 +87,46 @@ async function issueRefreshToken(userId: string): Promise<string> {
 }
 
 export async function signup(input: SignupInput): Promise<void> {
-  const existing = await prisma.user.findUnique({
-    where: { email: input.email },
-  });
-  if (existing) {
+  const [byEmail, byUsername] = await Promise.all([
+    prisma.user.findUnique({ where: { email: input.email } }),
+    prisma.user.findUnique({ where: { username: input.username } }),
+  ]);
+  if (byEmail) {
     throw new ApiError(409, "Email is already registered");
+  }
+  if (byUsername) {
+    throw new ApiError(409, "Username is already taken");
   }
 
   const passwordHash = await hashPassword(input.password);
   const color = await assignColor();
   const user = await prisma.user.create({
-    data: { name: input.name, email: input.email, color, passwordHash },
+    data: {
+      name: input.name,
+      username: input.username,
+      email: input.email,
+      color,
+      passwordHash,
+    },
   });
 
   await resendVerification(user.id);
 }
 
 export async function signin(input: SigninInput): Promise<AuthResult> {
-  const user = await prisma.user.findUnique({
-    where: { email: input.email },
+  const identifier = input.identifier.trim().toLowerCase();
+  const user = await prisma.user.findFirst({
+    where: identifier.includes("@")
+      ? { email: identifier }
+      : { username: identifier },
   });
   if (!user) {
-    throw new ApiError(401, "Invalid email or password");
+    throw new ApiError(401, "Invalid credentials");
   }
 
   const valid = await verifyPassword(user.passwordHash, input.password);
   if (!valid) {
-    throw new ApiError(401, "Invalid email or password");
+    throw new ApiError(401, "Invalid credentials");
   }
 
   if (!user.emailVerified) {

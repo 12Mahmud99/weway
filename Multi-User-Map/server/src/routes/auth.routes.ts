@@ -2,11 +2,12 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { asyncHandler } from "../middleware/error.js";
 import { requireAuth } from "../middleware/auth.js";
+import { env } from "../env.js";
 import * as controller from "../controllers/auth.controller.js";
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 20,
+  limit: env.NODE_ENV === "test" ? 1000 : 20,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many attempts, please try again later" },

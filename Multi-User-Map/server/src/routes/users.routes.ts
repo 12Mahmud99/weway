@@ -11,3 +11,8 @@ usersRouter.patch(
   requireAuth,
   asyncHandler(controller.setShareLocation),
 );
+usersRouter.post(
+  "/me/push-token",
+  requireAuth,
+  asyncHandler(controller.registerPushToken),
+);

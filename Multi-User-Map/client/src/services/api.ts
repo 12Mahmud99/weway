@@ -111,7 +111,7 @@ export const api = {
     });
   },
 
-  signin(body: { email: string; password: string }): Promise<AuthResponse> {
+  signin(body: { identifier: string; password: string }): Promise<AuthResponse> {
     return request<AuthResponse>("/api/auth/signin", {
       method: "POST",
       body,

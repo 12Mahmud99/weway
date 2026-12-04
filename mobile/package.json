@@ -7,11 +7,15 @@
     "@rnmapbox/maps": "^10.3.19",
     "expo": "~58.1.1",
     "expo-constants": "~58.0.16",
+    "expo-dev-client": "^58.0.22",
+    "expo-device": "~58.0.5",
     "expo-linking": "~58.0.17",
     "expo-location": "~58.0.24",
+    "expo-notifications": "~58.1.11",
     "expo-router": "~58.0.34",
     "expo-secure-store": "~58.0.3",
     "expo-status-bar": "~58.0.5",
+    "expo-task-manager": "~58.0.15",
     "lucide-react-native": "^1.87.0",
     "mapbox-gl": "^2.15.0",
     "react": "19.3.0",
@@ -24,14 +28,26 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-native": "^5.4.3",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jsdom": "^30.0.0",
     "@types/react": "~19.3.0",
-    "typescript": "~6.0.3"
+    "@vitejs/plugin-react": "^6.3.1",
+    "jest-native": "^2.0.1",
+    "jsdom": "^29.1.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "private": true
 }

@@ -96,7 +96,21 @@ Last updated: 2026-12-04.
 - [x] Consent-based, friend-scoped, no-history location
 - [x] Block enforcement (requests, presence, calls)
 - [ ] Privacy policy / terms (location data)
-- [ ] Security review pass (security-reviewer agent)
+- [x] Security review pass (security-reviewer agent) — **5 High, 7 Medium, 4 Low findings**
+### Security findings to address
+- [ ] **H1**: Remove spoofable `X-Client-Platform` header for auth decisions; use cookie-only refresh
+- [ ] **H2**: Enforce blocks in Socket.IO presence; invalidate friend/block cache on changes
+- [ ] **H3**: Reject `location:update` when `shareLocation=false`
+- [ ] **H4**: Add per-identifier signin lockout/brute-force protection
+- [ ] **H5**: Remove hardcoded secret defaults; fail fast on placeholders in production
+- [ ] **M1**: Restrict CORS origins with credentials in all environments
+- [ ] **M2**: Enforce `secure: true` + `SameSite: strict` for refresh cookies
+- [ ] **M3**: Search by username only (no email prefix enumeration)
+- [ ] **M4**: Rate-limit Socket.IO connections and `location:update` events
+- [ ] **M5**: Gate background location publishing on `shareLocation`
+- [ ] **M6**: Exclude `expo-dev-client` from production builds
+- [ ] **M7**: Remove `X-Client-Platform` header reliance
+- [ ] **L1-L4**: Revocable access tokens, redacted dev-mail logs, consent audit log, unfriend 404
 
 ## 7. Testing & QA
 - [x] Server unit + integration tests (17 passing)

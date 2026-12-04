@@ -3,6 +3,7 @@ import { ApiError } from "../middleware/error.js";
 import type { AuthenticatedRequest } from "../middleware/auth.js";
 import {
   blockSchema,
+  pushTokenSchema,
   respondRequestSchema,
   sendRequestSchema,
   shareLocationSchema,
@@ -80,5 +81,12 @@ export async function setShareLocation(req: Request, res: Response): Promise<voi
   const userId = requireUserId(req as AuthenticatedRequest);
   const input = shareLocationSchema.parse(req.body);
   await social.setShareLocation(userId, input.shareLocation);
+  res.status(204).send();
+}
+
+export async function registerPushToken(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req as AuthenticatedRequest);
+  const input = pushTokenSchema.parse(req.body);
+  await social.registerPushToken(userId, input.token);
   res.status(204).send();
 }

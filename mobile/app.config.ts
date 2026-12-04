@@ -31,11 +31,14 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     "expo-secure-store",
+    "expo-dev-client",
     [
       "expo-location",
       {
         locationAlwaysAndWhenInUsePermission:
           "weway shares your live location with friends you approve.",
+        locationAlwaysPermission:
+          "weway can update your location in the background so friends see you live.",
       },
     ],
     [

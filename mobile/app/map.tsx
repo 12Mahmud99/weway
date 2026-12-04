@@ -7,6 +7,8 @@ import { useAuthStore } from "../src/store/authStore";
 import { useMapStore } from "../src/store/mapStore";
 import { createSocketClient } from "../src/services/realtime";
 import { api } from "../src/services/api";
+import { useGeolocation } from "../src/hooks/useGeolocation";
+import { startBackgroundLocationUpdates, stopBackgroundLocationUpdates } from "../src/services/backgroundLocation";
 import type { Coordinates } from "../src/types";
 
 export default function MapScreen() {
@@ -52,6 +54,15 @@ export default function MapScreen() {
     }
   }, [client, self]);
 
+  const { locateMe, permission } = useGeolocation({
+    onLocation: (coords) => {
+      setSelfLocation({ ...coords, status: "idle", heading: 0 });
+      setFocus({ center: [coords.longitude, coords.latitude], zoom: 14, key: Date.now() });
+    },
+    onError: (msg) => console.warn(msg),
+    enableBackground: true,
+  });
+
   async function toggleShare() {
     if (!accessToken || !user) return;
     setBusy(true);
@@ -60,14 +71,15 @@ export default function MapScreen() {
       await api.setShareLocation(accessToken, next);
       setShare(next);
       updateUser({ ...user, shareLocation: next });
+
+      if (next) {
+        await startBackgroundLocationUpdates();
+      } else {
+        await stopBackgroundLocationUpdates();
+      }
     } finally {
       setBusy(false);
     }
-  }
-
-  function onGeolocate(coords: Coordinates) {
-    setSelfLocation({ ...coords, status: "idle", heading: 0 });
-    setFocus({ center: [coords.longitude, coords.latitude], zoom: 14, key: Date.now() });
   }
 
   async function logout() {
@@ -76,6 +88,7 @@ export default function MapScreen() {
     } catch {
       // best-effort
     }
+    await stopBackgroundLocationUpdates();
     clearSession();
     router.replace("/signin");
   }
@@ -87,7 +100,7 @@ export default function MapScreen() {
         self={self}
         selfColor={user?.color ?? "#6366f1"}
         focus={focus}
-        onGeolocate={onGeolocate}
+        onGeolocate={locateMe}
       />
 
       <View style={styles.topBar}>
@@ -109,7 +122,7 @@ export default function MapScreen() {
         <Pressable
           style={[styles.pill, share && styles.pillActive]}
           onPress={toggleShare}
-          disabled={busy}
+          disabled={busy || permission !== "granted"}
         >
           <MapPin size={16} color={share ? "#fff" : "#cbd5e1"} />
           <Text style={[styles.pillText, share && styles.pillTextActive]}>

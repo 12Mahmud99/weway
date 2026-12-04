@@ -27,7 +27,12 @@ export const shareLocationSchema = z.object({
   shareLocation: z.boolean(),
 });
 
+export const pushTokenSchema = z.object({
+  token: z.string().min(1, "Push token is required"),
+});
+
 export type SendRequestInput = z.infer<typeof sendRequestSchema>;
 export type RespondRequestInput = z.infer<typeof respondRequestSchema>;
 export type BlockInput = z.infer<typeof blockSchema>;
 export type ShareLocationInput = z.infer<typeof shareLocationSchema>;
+export type PushTokenInput = z.infer<typeof pushTokenSchema>;

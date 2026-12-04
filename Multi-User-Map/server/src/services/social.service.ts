@@ -292,3 +292,13 @@ export async function setShareLocation(
   });
   setPresenceShareLocation(userId, shareLocation);
 }
+
+export async function registerPushToken(
+  userId: string,
+  token: string,
+): Promise<void> {
+  await prisma.user.update({
+    where: { id: userId },
+    data: { pushToken: token },
+  });
+}

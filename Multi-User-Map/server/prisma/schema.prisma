@@ -15,6 +15,7 @@ model User {
   color        String
   icon         String         @default("person")
   shareLocation Boolean       @default(false)
+  pushToken    String?
   passwordHash String
   emailVerified DateTime?
   passwordResetHash String?   @unique

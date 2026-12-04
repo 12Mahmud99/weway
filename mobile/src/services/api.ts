@@ -194,4 +194,12 @@ export const api = {
       body,
     });
   },
+
+  registerPushToken(accessToken: string, token: string): Promise<void> {
+    return request<void>("/api/users/me/push-token", {
+      method: "POST",
+      accessToken,
+      body: { token },
+    });
+  },
 };

@@ -45,7 +45,7 @@ const config: ExpoConfig = {
       "@rnmapbox/maps",
       {
         RNMapboxMapsImpl: "mapbox",
-        RNMapboxMapsVersion: "default",
+        RNMapboxMapsVersion: "11.33.0",
         accessToken: process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? "",
       },
     ],

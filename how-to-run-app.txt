@@ -1,0 +1,225 @@
+# weway — Complete Run Guide
+
+## Prerequisites (One-Time Setup)
+
+### 1. Enable KVM (Required for Emulator)
+```bash
+sudo modprobe kvm_intel
+sudo usermod -aG kvm $USER
+# Log out and back in (or reboot), then verify:
+ls -la /dev/kvm
+# Should show: crw-rw---- 1 root kvm 10, 232 ...
+kvm-ok
+```
+
+### 2. Install Node 22 (Required for Expo SDK 58)
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
+export NVM_DIR="$HOME/.nvm" && [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+nvm install 22
+nvm use 22
+node --version  # Should show v22.x.x
+```
+
+### 3. Android SDK Path
+```bash
+export ANDROID_HOME=~/Android/Sdk
+export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+export PATH=$PATH:$JAVA_HOME/bin
+```
+Add to `~/.bashrc` for persistence.
+
+---
+
+## Running the Full Stack (3 Terminals)
+
+### Terminal 1: Backend Services
+```bash
+cd /home/mea/weway
+
+# Start Postgres + LiveKit
+docker compose up -d
+
+# Start Express + Socket.IO server
+cd Multi-User-Map
+npm run dev
+# Server runs on http://localhost:4000
+# Health check: curl http://localhost:4000/health
+```
+
+### Terminal 2: Android Emulator
+
+#### Option A: Headless (No Window, Lower RAM)
+```bash
+export PATH=$PATH:~/Android/Sdk/platform-tools:~/Android/Sdk/emulator
+~/Android/Sdk/emulator/emulator -avd Pixel_8_Pro \
+  -no-window -no-audio -no-boot-anim \
+  -gpu swiftshader_indirect -memory 512 &
+# Wait 30-60 seconds for boot
+adb devices  # Should show: emulator-5554  device
+```
+
+#### Option B: With Window (Easier to See App)
+```bash
+export PATH=$PATH:~/Android/Sdk/platform-tools:~/Android/Sdk/emulator
+~/Android/Sdk/emulator/emulator -avd Pixel_8_Pro \
+  -gpu swiftshader_indirect -memory 512 &
+# Window opens showing Android home screen
+```
+
+#### View Headless Emulator Screen
+```bash
+# Install once
+sudo apt install scrcpy
+
+# Run to view emulator screen on desktop
+scrcpy
+```
+
+### Terminal 3: Metro Bundler (Expo Dev Client)
+```bash
+export NVM_DIR="$HOME/.nvm" && [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+nvm use 22
+cd /home/mea/weway/mobile
+
+# First time only: generate native Android project
+npx expo prebuild --clean --platform android
+
+# Build and install dev client on emulator
+npx expo run:android
+
+# After build succeeds, start Metro
+npx expo start --dev-client
+# Metro runs on http://localhost:8081
+```
+
+---
+
+## Verify All Services Running
+
+```bash
+# 1. Backend API
+curl http://localhost:4000/health
+
+# 2. Metro Bundler
+curl http://localhost:8081
+
+# 3. Emulator Connected
+adb devices
+
+# 4. App Installed
+adb shell pm list packages | grep weway
+# Should show: package:com.weway.weway
+```
+
+---
+
+## Test the App on Emulator
+
+### If Emulator Has Window (Option B)
+1. Swipe up → App Drawer
+2. Tap **"weway"** icon
+3. Sign up with unique `@username` + email
+4. Add friends by exact `@username` or email
+5. Map screen → Toggle **"Share Location"**
+6. Friends/Call screens → Start voice calls
+
+### If Emulator Is Headless (Option A)
+```bash
+# Launch app
+adb shell monkey -p com.weway.weway -c android.intent.category.LAUNCHER 1
+
+# View screen with scrcpy
+scrcpy
+```
+
+### If App Can't Connect to Metro
+```bash
+adb reverse tcp:8081 tcp:8081
+# Then reload app (shake → "Reload" or double-tap R)
+```
+
+---
+
+## View Logs
+
+```bash
+# App logs
+adb logcat | grep -i weway
+
+# Server logs (Terminal 1)
+# Already visible in npm run dev output
+
+# Metro logs (Terminal 3)
+# Already visible in npx expo start output
+```
+
+---
+
+## Troubleshooting
+
+| Issue | Fix |
+|-------|-----|
+| `/dev/kvm not found` | Run `sudo modprobe kvm_intel && sudo usermod -aG kvm $USER`, then log out/in |
+| Emulator won't start | Check `kvm-ok`, ensure virtualization enabled in BIOS |
+| Metro `Promise.withResolvers` error | Use Node 22 (`nvm use 22`) |
+| App not installed | `adb install -r /home/mea/weway/mobile/android/app/build/outputs/apk/debug/app-debug.apk` |
+| Can't reach Metro from emulator | `adb reverse tcp:8081 tcp:8081` |
+| Mapbox build fails | Ensure `app.config.ts` has `RNMapboxMapsVersion: "11.33.0"` |
+| Gradle/Java errors | Use `JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64` |
+
+---
+
+## Alternative: Physical Device (No Emulator RAM Issues)
+
+```bash
+# On phone: Settings → About → Tap Build Number 7× → Developer Options → USB Debugging
+# Connect via USB
+adb devices  # Shows phone
+cd /home/mea/weway/mobile && npx expo run:android --device
+```
+- Uses 0 laptop RAM
+- Full native support (Mapbox, LiveKit, Location, Mic)
+
+---
+
+## Quick Start Script (Save as `run-weway.sh`)
+
+```bash
+#!/bin/bash
+set -e
+
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+nvm use 22
+
+export ANDROID_HOME=~/Android/Sdk
+export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+export PATH=$PATH:$JAVA_HOME/bin
+
+echo "=== Starting Backend ==="
+cd /home/mea/weway
+docker compose up -d
+cd Multi-User-Map
+npm run dev &
+SERVER_PID=$!
+
+echo "=== Starting Emulator ==="
+~/Android/Sdk/emulator/emulator -avd Pixel_8_Pro \
+  -no-window -no-audio -no-boot-anim \
+  -gpu swiftshader_indirect -memory 512 &
+sleep 45
+
+echo "=== Starting Metro ==="
+cd /home/mea/weway/mobile
+npx expo start --dev-client
+
+# Cleanup on exit
+trap "kill $SERVER_PID; pkill -f 'emulator.*Pixel_8_Pro'" EXIT
+wait
+```
+
+Make executable: `chmod +x run-weway.sh`
+Run: `./run-weway.sh`

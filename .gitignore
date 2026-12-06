@@ -1,0 +1,50 @@
+# Logs
+*.log
+build.log
+emulator.log
+metro.log
+server.log
+
+# Build outputs
+android/app/build/
+android/.gradle/
+mobile/android/app/build/
+
+# Dependencies
+node_modules/
+mobile/node_modules/
+Multi-User-Map/server/node_modules/
+Multi-User-Map/client/node_modules/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Metro
+.metro/
+mobile/.metro/
+
+# Expo
+dist/
+mobile/dist/
+web-build/
+
+# Testing
+coverage/
+*.lcov
+
+# Misc
+*.pem
+.vercel
+.netlify

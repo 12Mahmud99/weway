@@ -22,7 +22,13 @@ const config: ExpoConfig = {
   },
   android: {
     package: `com.weway.${SLUG}`,
-    permissions: ["ACCESS_FINE_LOCATION", "RECORD_AUDIO"],
+    permissions: [
+      "ACCESS_FINE_LOCATION", 
+      "RECORD_AUDIO",
+      "ACCESS_BACKGROUND_LOCATION",
+      "FOREGROUND_SERVICE",
+      "FOREGROUND_SERVICE_LOCATION"
+    ],
   },
   web: {
     bundler: "metro",
@@ -39,6 +45,11 @@ const config: ExpoConfig = {
           "weway shares your live location with friends you approve.",
         locationAlwaysPermission:
           "weway can update your location in the background so friends see you live.",
+        isAndroidForegroundServiceEnabled: true,
+        foregroundService: {
+          notificationTitle: "weway Location Sharing",
+          notificationBody: "Sharing live location with friends",
+        },
       },
     ],
     [
